@@ -513,6 +513,21 @@ static void pcie_bar0_rd(uint32_t offset, void *p, uint32_t size) {
             break;
         }
 #elif TT_ARCH_VERSION == 0
+        case 0x1FC00000 ... 0x1FC005CF: {
+            TTSIM_VERIFY(!(offset & (size - 1)), UnsupportedFunctionality, "bar0: misaligned offset=0x%x size=%d", offset, size);
+            uint32_t tlb_offset = offset - 0x1FC00000;
+            uint32_t index = tlb_offset / 8;
+            TTSIM_ASSERT(index < std::size(g_p_tile.tlb_cfg), "index=%d", index);
+            if (size == 8) {
+                mem_wr<uint64_t>(p, g_p_tile.tlb_cfg[index]);
+            } else if (size == 4) {
+                uint64_t val = g_p_tile.tlb_cfg[index];
+                mem_wr<uint32_t>(p, (tlb_offset & 4) ? uint32_t(val >> 32) : uint32_t(val));
+            } else {
+                TTSIM_ERROR(UnsupportedFunctionality, "tlb_cfg: size=%d", size);
+            }
+            break;
+        }
         case ARC_BAR0_CSM_BASE ... ARC_BAR0_CSM_LIMIT: {
             uint32_t csm_offset = offset - ARC_BAR0_CSM_BASE;
             tile_rd_bytes(ARC_COORD, ARC_NOC_XBAR_BASE + ARC_CSM_BASE + csm_offset, p, size);
